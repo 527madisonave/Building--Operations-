@@ -99,16 +99,17 @@ let floor=12;
 let mode='inspection';
 let area='Office Cleaning';
 const lists={
-'Office Cleaning':['Desks and authorized surfaces','Dusting','High dusting','Vacuum carpets','Sweep floors','Mop floors','Doors and handles','Glass and fingerprints','Safety hazards'],
+'Office Cleaning':['Desks and authorized surfaces','Chairs','Baseboards','Computers & monitors (authorized surfaces only)','Telephones (authorized surfaces only)','Dusting','High dusting','Vacuum carpets','Sweep floors','Doors and handles','Glass and fingerprints','Safety hazards'],
+'Pantry Cleaning':['Sinks & faucets','Countertops','Microwave','Refrigerator exterior','Cabinet exterior','Tables & chairs','Coffee station','Sweep floors','Mop floors'],
 'Restroom Cleaning':['Polish metal fixtures','Sinks and faucets','Toilets','Urinals','Partitions','Door handles','Mirrors','Empty restroom trash','Refill soap and paper supplies','Sweep floors','Mop and disinfect floors','Safety hazards'],
-'Hallway Cleaning':['Sweep hallways','Mop hallways','Elevator landing floors','Remove spots and marks','Safety hazards'],
+'Floor Hallway Cleaning':['Sweep floor hallways','Mop floor hallways','Sweep and mop elevator landing floors','Remove spots and marks','Safety hazards'],
 'Trash Collection':['Empty assigned bins','Replace liners','Remove trash and recycling','Clean bins as needed','Collection area condition'],
 'Lobby Cleaning':['Entrance','Glass and doors','Dusting','Sweep floors','Mop floors','Entrance mats','Safety hazards'],
 'Elevator Cleaning':['Doors and metal surfaces','Buttons','Interior walls','Tracks and thresholds','Sweep and mop floors','Safety hazards'],
 'Building Management Office':['Authorized surfaces','Dusting','Vacuum carpets','Sweep and mop floors','Doors and handles','Empty trash'],
 'Stairwell Cleaning':['Sweep stairs and landings','Mop stairs and landings','Handrails','Doors and handles','Dusting','Safety hazards'],
 'Vacant Section':['General condition','Dust accumulation','Floor condition','Water leaks','Safety hazards']};
-function areas(){return floor===1?['Lobby Cleaning','Restroom Cleaning','Elevator Cleaning','Building Management Office','Hallway Cleaning','Trash Collection','Stairwell Cleaning']:['Office Cleaning','Restroom Cleaning','Hallway Cleaning','Trash Collection','Stairwell Cleaning',...((vacant.includes(floor)||floor===9)?['Vacant Section']:[])];}
+function areas(){return floor===1?['Lobby Cleaning','Restroom Cleaning','Elevator Cleaning','Building Management Office','Floor Hallway Cleaning','Trash Collection','Stairwell Cleaning']:['Office Cleaning','Restroom Cleaning','Pantry Cleaning','Floor Hallway Cleaning','Trash Collection','Stairwell Cleaning',...((vacant.includes(floor)||floor===9)?['Vacant Section']:[])];}
 
 let data={};
 let property='Property 001';
@@ -116,6 +117,7 @@ try{
 data=JSON.parse(localStorage.getItem('bo-demo-v1')||'{}');
 property=localStorage.getItem('bo-property')||property;
 }catch(e){}
+for(const d of Object.values(data)){if(d.areas?.['Hallway Cleaning']&&!d.areas['Floor Hallway Cleaning']){d.areas['Floor Hallway Cleaning']=d.areas['Hallway Cleaning'];delete d.areas['Hallway Cleaning'];}}
 function save(){
 try{
 localStorage.setItem('bo-demo-v1',JSON.stringify(data));
@@ -223,6 +225,10 @@ let employee=field('Assigned Employee','input',r.employee);
 employee.placeholder='Unassigned';
 if(root.employee)add('p','Previous general assignment: '+root.employee,'muted');
 btn('Save Assignment',()=>{r.employee=employee.value;if(save())show('staff')});
+if(['Floor Hallway Cleaning','Trash Collection'].includes(area)){
+add('p','Optional: assign the same employee to trash collection and floor hallways on floors 2–26. Lobby assignments stay separate.','muted');
+btn('Assign Trash & Hallways — Floors 2–26',()=>{let n=employee.value.trim();if(!n)return alert('Enter an employee name first.');if(!confirm('Replace existing trash and hallway assignments on floors 2–26?'))return;for(let f=2;f<=26;f++){let d=rec(f);d.areas ||= {};for(const a of ['Trash Collection','Floor Hallway Cleaning']){d.areas[a] ||= {employee:'',history:[],actions:[],schedule:''};d.areas[a].employee=n;}}if(save())show('staff');});
+}
 }
 if(m==='photos'){
 add('h2','Photo Documentation');
