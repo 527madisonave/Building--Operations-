@@ -97,6 +97,19 @@ footer{text-align:center;padding:25px;font-size:12px;color:#64748b}
 const vacant=[6,20,22,23];
 let floor=12;
 let mode='inspection';
+let area='Office Cleaning';
+const lists={
+'Office Cleaning':['Desks and authorized surfaces','Dusting','High dusting','Vacuum carpets','Sweep floors','Mop floors','Doors and handles','Glass and fingerprints','Safety hazards'],
+'Restroom Cleaning':['Polish metal fixtures','Sinks and faucets','Toilets','Urinals','Partitions','Door handles','Mirrors','Empty restroom trash','Refill soap and paper supplies','Sweep floors','Mop and disinfect floors','Safety hazards'],
+'Hallway Cleaning':['Sweep hallways','Mop hallways','Elevator landing floors','Remove spots and marks','Safety hazards'],
+'Trash Collection':['Empty assigned bins','Replace liners','Remove trash and recycling','Clean bins as needed','Collection area condition'],
+'Lobby Cleaning':['Entrance','Glass and doors','Dusting','Sweep floors','Mop floors','Entrance mats','Safety hazards'],
+'Elevator Cleaning':['Doors and metal surfaces','Buttons','Interior walls','Tracks and thresholds','Sweep and mop floors','Safety hazards'],
+'Building Management Office':['Authorized surfaces','Dusting','Vacuum carpets','Sweep and mop floors','Doors and handles','Empty trash'],
+'Stairwell Cleaning':['Sweep stairs and landings','Mop stairs and landings','Handrails','Doors and handles','Dusting','Safety hazards'],
+'Vacant Section':['General condition','Dust accumulation','Floor condition','Water leaks','Safety hazards']};
+function areas(){return floor===1?['Lobby Cleaning','Restroom Cleaning','Elevator Cleaning','Building Management Office','Hallway Cleaning','Trash Collection','Stairwell Cleaning']:['Office Cleaning','Restroom Cleaning','Hallway Cleaning','Trash Collection','Stairwell Cleaning',...((vacant.includes(floor)||floor===9)?['Vacant Section']:[])];}
+
 let data={};
 let property='Property 001';
 try{
@@ -116,6 +129,8 @@ function rec(f=floor){
 if(!data[f])data[f]={employee:'',history:[],actions:[],schedule:''};
 return data[f];
 }
+let reportMonth='';
+function records(){return Object.entries(data).flatMap(([f,d])=>[{f:Number(f),a:'Legacy / General',d},...Object.entries(d.areas||{}).map(([a,d])=>({f:Number(f),a,d}))]);}
 function name(f){return f===1?'Lobby':'Floor '+f}
 function status(f){
 return vacant.includes(f)?'Vacant':f===9?'Partial':f===1?'Common Area':'Occupied';
@@ -148,7 +163,7 @@ g.replaceChildren();
 for(let f=26;f>=1;f--){
 let b=el('button',undefined,'floor '+(vacant.includes(f)?'vacant':f===9?'partial':f===1?'lobby':'')+(f===floor?' selected':''));
 b.append(el('strong',f===1?'Lobby':f),el('span',status(f)));
-b.onclick=()=>{floor=f;show('inspection')};
+b.onclick=()=>{floor=f;area=f===1?'Lobby Cleaning':vacant.includes(f)?'Vacant Section':'Office Cleaning';show('inspection')};
 g.appendChild(b);
 }
 }
@@ -157,15 +172,19 @@ mode=m;grid();
 let p=document.getElementById('panel');
 p.replaceChildren();
 document.getElementById('floorTitle').textContent=name(floor)+' — '+status(floor);
-let r=rec();
+let root=rec();
+if(!areas().includes(area))area=areas()[0];
+if(!root.areas)root.areas={};
+if(!root.areas[area])root.areas[area]={employee:'',history:[],actions:[],schedule:''};
+let r=root.areas[area];
+if(!['reports','evaluations','settings'].includes(m)){
+add('label','Inspection / Responsibility Area');
+let a=add('select');areas().forEach(v=>a.appendChild(el('option',v)));a.value=area;a.onchange=()=>{area=a.value;show(m)};
 add('div','Assigned Employee: '+(r.employee||'Unassigned'),'muted');
+}
 if(m==='inspection'){
 add('h2','Quality Inspection');
-let items=vacant.includes(floor)?
-['General Condition','Dusting','Floor Condition','Restrooms','Water Leaks','Safety Hazards']:
-floor===1?['Entrance','Glass & Doors','Floor Condition','Elevators','Trash Removal','Dusting']:
-['Restrooms','Toilets & Sinks','Mirrors','Trash Removal','Vacuuming','Dusting','Office Areas','Hallways','Doors & Glass'];
-if(floor===9)items.push('Vacant Section Condition');
+let items=lists[area];
 let controls=[];
 let score=el('div','—','score');
 function calculate(){
@@ -199,8 +218,10 @@ if(save()){alert('Inspection saved.');show('reports')}
 }
 if(m==='staff'){
 add('h2','Staff Assignment');
+add('p','Assign each area separately. The same employee may cover multiple areas.','muted');
 let employee=field('Assigned Employee','input',r.employee);
 employee.placeholder='Unassigned';
+if(root.employee)add('p','Previous general assignment: '+root.employee,'muted');
 btn('Save Assignment',()=>{r.employee=employee.value;if(save())show('staff')});
 }
 if(m==='photos'){
@@ -249,6 +270,7 @@ if(save())show('actions');
 }
 if(m==='actions'){
 add('h2','Corrective Actions');
+if(root.actions.length){add('h2','Previous general floor actions');root.actions.forEach(a=>{let box=add('div',undefined,'record');box.append(el('strong',a.issue),el('p',a.notes||''));let st=el('select');['Open','Assigned','In Progress','Resolved','Verified'].forEach(v=>st.appendChild(el('option',v)));st.value=a.status;st.onchange=()=>{a.status=st.value;save()};box.appendChild(st);Object.entries(a.pictures||{}).forEach(([k,v])=>{box.appendChild(el('p',k+' Photo'));let img=el('img');img.src=v;img.style.maxWidth='100%';box.appendChild(img)})});}
 if(!r.actions.length)add('p','No corrective actions recorded.');
 r.actions.forEach(a=>{
 let box=add('div',undefined,'record');
@@ -275,20 +297,25 @@ if(m==='schedule'){
 add('h2','Work Schedule');
 let schedule=field('Cleaning Tasks & Frequency','textarea',r.schedule);
 schedule.placeholder='Daily, weekly or monthly tasks';
+if(root.schedule)add('p','Previous general schedule: '+root.schedule,'muted');
 btn('Save Schedule',()=>{r.schedule=schedule.value;if(save())alert('Schedule saved.')});
 }
 if(m==='reports'){
 add('h2','Management Reports');
-let all=Object.entries(data).flatMap(([f,d])=>d.history.map(h=>({...h,floor:Number(f)})));
+let all=records().flatMap(({f,a,d})=>d.history.map(h=>({...h,floor:f,area:a})));
+let month=field('Filter by month','input');month.type='month';month.value=reportMonth;month.onchange=()=>{reportMonth=month.value;show('reports')};
+if(reportMonth)all=all.filter(h=>h.date.slice(0,7)===reportMonth);
+btn('Export all records (JSON)',()=>{let url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));let link=el('a');link.href=url;link.download='building-records.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+btn('Print report',()=>window.print());
 let scored=all.filter(h=>h.score!==null);
 add('p','Total Inspections: '+all.length);
 add('p','Floors Inspected: '+new Set(all.map(h=>h.floor)).size+' / 26');
 add('p','Average Inspection Score: '+(scored.length?Math.round(scored.reduce((s,h)=>s+h.score,0)/scored.length)+'%':'—'));
-add('p','Pending Corrections: '+Object.values(data).flatMap(d=>d.actions).filter(a=>a.status!=='Verified'&&a.status!=='Resolved').length);
+add('p','Pending Corrections: '+records().flatMap(({d})=>d.actions).filter(a=>a.status!=='Verified'&&a.status!=='Resolved').length);
 add('h2','Inspection History');
 all.sort((a,b)=>b.date.localeCompare(a.date)).forEach(h=>{
 let box=add('div',undefined,'record');
-box.append(el('strong',name(h.floor)+' | '+(h.score===null?'N/A':h.score+'%')),el('p',new Date(h.date).toLocaleString()+' | '+h.employee),el('p',h.notes||''));
+box.append(el('strong',name(h.floor)+' | '+h.area+' | '+(h.score===null?'N/A':h.score+'%')),el('p',new Date(h.date).toLocaleString()+' | '+h.employee),el('p',h.notes||''));
 let details=el('details');
 details.appendChild(el('summary','Inspection Details'));
 h.results.forEach(x=>details.appendChild(el('p',x.item+': '+x.result)));
@@ -298,8 +325,8 @@ if(!all.length)add('p','No inspections recorded.');
 }
 if(m==='evaluations'){
 add('h2','Employee Quality Summary');
-let groups={};
-Object.values(data).forEach(d=>d.history.forEach(h=>{
+let groups=Object.create(null);
+records().forEach(({d})=>d.history.forEach(h=>{
 if(h.employee!=='Unassigned'&&h.score!==null){
 if(!groups[h.employee])groups[h.employee]=[];
 groups[h.employee].push(h.score);
